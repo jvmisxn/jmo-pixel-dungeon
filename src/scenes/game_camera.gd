@@ -3,6 +3,11 @@ extends Camera2D
 ## Smooth-following camera for the dungeon view.
 ## Follows the hero with configurable smoothing, supports zoom and screen shake.
 ## Designed for 1280x720 landscape at 16px tile size.
+##
+## Pixel-perfect: the displayed zoom is snapped so one art pixel covers a whole
+## number of screen pixels (window stretch included), and the camera position
+## is rounded to that pixel grid, so 16px tiles never shimmer or smear. SPD
+## does the same: it only ever renders at integer zoom levels.
 
 # --- Config ---
 ## How fast the camera catches up to the target (lower = smoother, higher = snappier).
@@ -25,6 +30,10 @@ var _touch_points: Dictionary = {}
 var _pinch_start_distance: float = 0.0
 var _pinch_start_zoom: float = 3.0
 var _look_offset: Vector2 = Vector2.ZERO
+## Unsnapped follow position; global_position is this rounded to screen pixels.
+var _smooth_position: Vector2 = Vector2.ZERO
+## Last snapped position we wrote, to notice when other code moves the camera.
+var _applied_position: Vector2 = Vector2.ZERO
 const MOBILE_DEFAULT_ZOOM: float = 1.5
 const MOBILE_MIN_ZOOM: float = 1.0
 const MOBILE_MAX_ZOOM: float = 10.0
@@ -42,30 +51,44 @@ func _ready() -> void:
 	_claim_web_canvas_touch_gestures()
 	_apply_platform_zoom_limits()
 	_target_zoom = _initial_zoom_level()
-	zoom = Vector2(_target_zoom, _target_zoom)
+	var start_zoom: float = _display_zoom()
+	zoom = Vector2(start_zoom, start_zoom)
 	position_smoothing_enabled = false  # We handle smoothing manually
+	_smooth_position = global_position
+	_applied_position = global_position
 
 func _process(delta: float) -> void:
+	# Other code (level load, teleport) may set global_position directly;
+	# adopt it as the new smoothing origin instead of pulling back to the old one.
+	if not global_position.is_equal_approx(_applied_position):
+		_smooth_position = global_position
+
 	# Smooth follow — lock tightly to hero
-	var current: Vector2 = global_position
 	var desired: Vector2 = _target_position + _look_offset
 	if _has_bounds:
 		desired = _clamp_to_bounds(desired)
 	# Use min() to cap the lerp factor at 1.0 so we never overshoot
-	global_position = current.lerp(desired, minf(follow_speed * delta, 1.0))
+	_smooth_position = _smooth_position.lerp(desired, minf(follow_speed * delta, 1.0))
 
-	# Smooth zoom
+	# Smooth zoom toward the nearest pixel-perfect zoom, then land on it exactly.
+	var display_zoom: float = _display_zoom()
 	var current_zoom: float = zoom.x
-	if not is_equal_approx(current_zoom, _target_zoom):
-		var new_zoom: float = lerpf(current_zoom, _target_zoom, 8.0 * delta)
+	if not is_equal_approx(current_zoom, display_zoom):
+		var new_zoom: float = lerpf(current_zoom, display_zoom, minf(8.0 * delta, 1.0))
+		if absf(new_zoom - display_zoom) < 0.01:
+			new_zoom = display_zoom
 		zoom = Vector2(new_zoom, new_zoom)
+
+	var screen_scale: float = zoom.x * _stretch_scale()
+	_applied_position = snap_to_screen_pixels(_smooth_position, screen_scale)
+	global_position = _applied_position
 
 	# Screen shake offset is applied by the shake tween (see shake())
 	if _shake_intensity > 0.0:
-		offset = Vector2(
+		offset = snap_to_screen_pixels(Vector2(
 			randf_range(-_shake_intensity, _shake_intensity),
 			randf_range(-_shake_intensity, _shake_intensity)
-		)
+		), screen_scale)
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Mouse wheel zoom
@@ -99,14 +122,16 @@ func set_target(world_pos: Vector2, snap_close: bool = false) -> void:
 		var desired: Vector2 = world_pos
 		if _has_bounds:
 			desired = _clamp_to_bounds(desired)
-		global_position = global_position.lerp(desired, 0.8)
+		_smooth_position = global_position.lerp(desired, 0.8)
+		global_position = _smooth_position
 
 ## Snap immediately to target (no smoothing, used on level load).
 func snap_to_target() -> void:
 	if _has_bounds:
-		global_position = _clamp_to_bounds(_target_position)
+		_smooth_position = _clamp_to_bounds(_target_position)
 	else:
-		global_position = _target_position
+		_smooth_position = _target_position
+	global_position = _smooth_position
 
 ## Set the map bounds to prevent camera from showing beyond the level.
 func set_map_bounds(map_size: Vector2) -> void:
@@ -127,18 +152,38 @@ func shake(intensity: float = 4.0, duration: float = 0.3) -> void:
 		.set_ease(Tween.EASE_IN)
 	_shake_tween.tween_callback(_on_shake_done)
 
-## Zoom in one step.
+## Zoom in one step (at least one whole screen pixel per art pixel).
 func zoom_in() -> void:
-	_target_zoom = clampf(_target_zoom + zoom_step, min_zoom, max_zoom)
+	_target_zoom = _stepped_zoom(1)
 
-## Zoom out one step.
+## Zoom out one step (at least one whole screen pixel per art pixel).
 func zoom_out() -> void:
-	_target_zoom = clampf(_target_zoom - zoom_step, min_zoom, max_zoom)
+	_target_zoom = _stepped_zoom(-1)
 
-## Set zoom to a specific level.
+## Set zoom to a specific level. The displayed zoom is the nearest
+## pixel-perfect zoom; the requested level is kept so pinch stays smooth.
 func set_zoom_level(level: float) -> void:
 	_target_zoom = clampf(level, min_zoom, max_zoom)
-	zoom = Vector2(_target_zoom, _target_zoom)
+	var display_zoom: float = _display_zoom()
+	zoom = Vector2(display_zoom, display_zoom)
+
+## Snap a requested camera zoom so one art pixel covers a whole number of
+## screen pixels. `stretch` is the window's screen pixels per viewport pixel.
+## The result stays within [lo, hi] where a whole step fits, and never drops
+## below one screen pixel per art pixel.
+static func pixel_perfect_zoom(requested: float, stretch: float, lo: float = 0.0, hi: float = INF) -> float:
+	var s: float = stretch if stretch > 0.0 else 1.0
+	var min_level: float = maxf(1.0, ceilf(lo * s - 0.001))
+	var max_level: float = maxf(min_level, floorf(hi * s + 0.001))
+	var level: float = clampf(roundf(requested * s), min_level, max_level)
+	return level / s
+
+## Round a world position to the screen pixel grid for a given number of
+## screen pixels per world unit.
+static func snap_to_screen_pixels(world_pos: Vector2, screen_scale: float) -> Vector2:
+	if screen_scale <= 0.0:
+		return world_pos
+	return (world_pos * screen_scale).round() / screen_scale
 
 ## Reset zoom to default.
 func reset_zoom() -> void:
@@ -198,6 +243,34 @@ func get_cell_at_screen_position(screen_pos: Vector2) -> int:
 # ---------------------------------------------------------------------------
 # Internal
 # ---------------------------------------------------------------------------
+
+func _display_zoom() -> float:
+	return pixel_perfect_zoom(_target_zoom, _stretch_scale(), min_zoom, max_zoom)
+
+
+## Screen pixels per viewport pixel from the canvas_items stretch. With the
+## `expand` aspect the visible rect grows instead of letterboxing, so
+## window width / visible width is the stretch factor.
+func _stretch_scale() -> float:
+	if not is_inside_tree():
+		return 1.0
+	var vp: Viewport = get_viewport()
+	var window: Window = get_window()
+	if vp == null or window == null:
+		return 1.0
+	var visible_width: float = vp.get_visible_rect().size.x
+	if visible_width <= 0.0 or window.size.x <= 0:
+		return 1.0
+	return float(window.size.x) / visible_width
+
+
+func _stepped_zoom(direction: int) -> float:
+	var s: float = _stretch_scale()
+	var level: float = roundf(_display_zoom() * s)
+	var step: float = maxf(1.0, roundf(zoom_step * s))
+	var next_zoom: float = pixel_perfect_zoom((level + step * float(direction)) / s, s, min_zoom, max_zoom)
+	return next_zoom
+
 
 func _on_shake_done() -> void:
 	_shake_intensity = 0.0
