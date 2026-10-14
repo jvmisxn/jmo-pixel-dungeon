@@ -5,6 +5,7 @@ extends Mob
 var teleport_cooldown: int = 0
 const TELEPORT_INTERVAL: int = 3
 var phase: int = 1  # Phase 2 at half HP
+const PHASE_2_SHURIKEN_BONUS: float = 4.0
 
 func _init() -> void:
 	super._init()
@@ -63,12 +64,12 @@ func _throw_shuriken() -> void:
 	did_visible_action = true
 	if target == null:
 		return
-	var dmg: int = randi_range(4, 10)
-	if phase == 2:
-		dmg += 4
-	target.take_damage(dmg, self)
 	if MessageLog:
 		MessageLog.add_negative("Tengu hurls a shuriken!")
+	# Upstream Tengu's ranged attack is a normal attack: it rolls to hit and
+	# goes through armor, rather than landing a flat roll every time.
+	var bonus: float = PHASE_2_SHURIKEN_BONUS if phase == 2 else 0.0
+	attack(target, 1.0, bonus)
 
 func _teleport_away() -> void:
 	teleport_cooldown = TELEPORT_INTERVAL

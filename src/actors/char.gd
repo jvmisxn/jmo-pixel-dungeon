@@ -309,8 +309,9 @@ func take_damage(dmg: int, source: Variant = null) -> int:
 	if not is_alive or dmg < 0:
 		return 0
 
-	# Invulnerability blocks all damage (original: isInvulnerable(source))
-	if has_buff("Invulnerable"):
+	# Invulnerability blocks all damage (original: isInvulnerable(source)).
+	# Routed through the virtual so bosses can add their own rules.
+	if is_invulnerable(source):
 		return 0
 
 	var damage: float = float(dmg)
