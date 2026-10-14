@@ -1,5 +1,18 @@
 # Change Log
 
+## 2026-10-14 (boss-groundwork)
+
+- Tags: bosses, combat, tests
+- `Char.take_damage` now asks `is_invulnerable(source)` instead of checking
+  the Invulnerable buff directly, so per-boss invulnerability overrides work.
+- Yog is invulnerable while any `YogFist` on its level is alive. Its laser
+  rolls `Char.hit` (accuracy 30) and deals 20-30, matching upstream.
+- Dwarf King recounts live hostile skeletons each turn, so dead minions free
+  summon slots (the counter used to only go up, ending summons after 4).
+- Tengu's shuriken is a normal `attack()` (hit roll and armor), +4 in phase 2.
+- Covered by `tests/cases/test_boss_groundwork.gd`. Boss plan:
+  project analysis `analysis/elements/bosses.md` (step 1 of 7).
+
 ## 2026-10-05 (safety-fixes)
 
 - Tags: ci, tests, save-load, multiplayer, bosses, rings

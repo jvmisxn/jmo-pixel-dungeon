@@ -6,14 +6,15 @@ extends Mob
 var fists_spawned: bool = false
 var laser_cooldown: int = 0
 const LASER_INTERVAL: int = 3
-const LASER_DAMAGE: int = 25
 
 func _init() -> void:
 	super._init()
 	mob_id = "yog"
 	mob_name = "Yog-Dzewa"
 	description = "Yog-Dzewa is an Old God; a great monstrosity which reaches into mortal worlds and devours them to fuel its endless growth. The dwarves must have attracted the attention of this cosmic horror while toying with dark magics, and have been trying to keep it contained ever since.\n\nYog-Dzewa originates from a dimension of raw magical chaos, and cannot bring its true form into this world. Instead it has created avatars and summoned demonic minions to do its bidding here.\n\nThis giant eye is the focal point of Yog-Dzewa's power in this world. While the eye itself is immobile, it is capable of shooting powerful beams of demonic magic and summoning a variety of minions to aid it."
-	setup(500, 10, 20, 0, 0, 20)
+	# Accuracy 30 and a 20-30 beam match upstream YogDzewa; the damage range
+	# is only used by the laser, since the eye never melees.
+	setup(500, 30, 20, 20, 30, 20)
 	xp_value = 100
 	max_level = 30
 	awareness = 1.0
@@ -82,11 +83,30 @@ func _place_fist(fist: YogFist) -> void:
 
 func _fire_laser() -> void:
 	laser_cooldown = LASER_INTERVAL
+	did_visible_action = true
 	if target == null:
 		return
-	target.take_damage(LASER_DAMAGE, self)
+	if not Char.hit(self, target):
+		if MessageLog:
+			MessageLog.add("Yog-Dzewa's beam of dark energy misses.")
+		return
+	target.take_damage(Balance.normal_int_range(damage_roll_min, damage_roll_max), self)
 	if MessageLog:
 		MessageLog.add_negative("Yog-Dzewa fires a beam of dark energy!")
+
+## Yog cannot be harmed while any of its fists still lives.
+func is_invulnerable(source: Variant) -> bool:
+	if super.is_invulnerable(source):
+		return true
+	return has_live_fist()
+
+func has_live_fist() -> bool:
+	if level == null:
+		return false
+	for m: Variant in level.mobs:
+		if m is YogFist and (m as YogFist).is_alive:
+			return true
+	return false
 
 func _find_hero_target() -> void:
 	var heroes: Array[Char] = _find_visible_heroes()

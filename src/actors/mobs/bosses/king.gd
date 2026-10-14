@@ -29,6 +29,9 @@ func _act_hunting() -> void:
 			return
 
 	summon_cooldown = maxi(0, summon_cooldown - 1)
+	# Recount live minions each turn so dead ones free their slot (and a
+	# loaded save gets the right count without tracking references).
+	undead_count = _count_live_undead()
 
 	# Phase transition
 	@warning_ignore("integer_division")
@@ -87,6 +90,16 @@ func _try_summon() -> void:
 			minion.activate()
 			undead_count += 1
 			return
+
+## Live hostile skeletons on this level: the King's summoned undead.
+func _count_live_undead() -> int:
+	if level == null:
+		return undead_count
+	var count: int = 0
+	for m: Variant in level.mobs:
+		if m is Skeleton and (m as Skeleton).is_alive and not (m as Skeleton).is_ally:
+			count += 1
+	return count
 
 func _find_hero_target() -> void:
 	var heroes: Array[Char] = _find_visible_heroes()
