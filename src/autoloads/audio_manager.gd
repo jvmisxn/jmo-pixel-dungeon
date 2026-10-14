@@ -202,6 +202,9 @@ func _ready() -> void:
 	_create_players()
 	_load_real_sfx()
 	_load_real_music()
+	# Restore the volume and mute choices saved by the settings windows.
+	if SaveManager:
+		apply_saved_settings(SaveManager.load_settings())
 
 
 # ---------------------------------------------------------------------------
@@ -443,6 +446,15 @@ func set_music_muted(muted: bool) -> void:
 		_crossfade_player.stop()
 	elif _current_music_track != "":
 		_music_player.play()
+
+
+## Apply volume and mute values from a SaveManager settings dictionary.
+## Missing keys keep the current values.
+func apply_saved_settings(settings: Dictionary) -> void:
+	set_sfx_volume(float(settings.get("sfx_volume", sfx_volume)))
+	set_music_volume(float(settings.get("music_volume", music_volume)))
+	set_sfx_muted(bool(settings.get("sfx_muted", sfx_muted)))
+	set_music_muted(bool(settings.get("music_muted", music_muted)))
 
 
 # ---------------------------------------------------------------------------
