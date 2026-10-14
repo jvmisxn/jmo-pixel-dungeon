@@ -200,11 +200,11 @@ const SFX_ALIASES: Dictionary = {
 func _ready() -> void:
 	_ensure_audio_buses()
 	_create_players()
-	_load_real_sfx()
-	_load_real_music()
 	# Restore the volume and mute choices saved by the settings windows.
 	if SaveManager:
 		apply_saved_settings(SaveManager.load_settings())
+	_load_real_sfx()
+	_load_real_music()
 
 
 # ---------------------------------------------------------------------------
