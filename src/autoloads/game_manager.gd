@@ -138,12 +138,12 @@ func new_game(chosen_class: int = ConstantsData.HeroClass.WARRIOR, seed_value: i
 	held_allies.clear()
 	quest_flags.clear()
 	limited_drops.clear()
-	Generator.full_reset()
 
 	if seed_value < 0:
 		run_seed = randi()
 	else:
 		run_seed = seed_value
+	reset_generator_for_run()
 
 	_reset_stats()
 	if ItemAppearance:
@@ -152,6 +152,14 @@ func new_game(chosen_class: int = ConstantsData.HeroClass.WARRIOR, seed_value: i
 
 	# Immediately descend to depth 1.
 	descend()
+
+
+## Reset the item decks from the run seed, so which decks a run uses is part
+## of the seed. Must run after run_seed is chosen.
+func reset_generator_for_run() -> void:
+	seed(run_seed)
+	Generator.full_reset()
+	randomize()
 
 
 func _apply_platform_content_scale() -> void:

@@ -284,7 +284,7 @@ func _generate_current_level() -> void:
 
 	# Generate a fresh level using LevelFactory
 	if level == null:
-		level = LevelFactory.create_for_depth(depth)
+		level = LevelFactory.create_for_run(depth, GameManager.run_seed)
 
 	_reused_level_state = reused_existing_state
 
