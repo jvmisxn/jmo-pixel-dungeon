@@ -1,5 +1,22 @@
 # Change Log
 
+## 2026-10-14 (pixel-perfect-camera)
+
+- Tags: rendering, camera, visuals
+- `GameCamera` now displays only zooms where one art pixel covers a whole
+  number of screen pixels, counting the window's canvas_items stretch
+  (`pixel_perfect_zoom`). The requested zoom (`_target_zoom`, the settings
+  value, pinch) is kept unsnapped; only the displayed `zoom` is snapped.
+- Wheel/settings steps move one whole screen-pixel scale; zoom never drops
+  below 1 screen pixel per art pixel, which can show bigger tiles than before
+  on small or low-DPI windows.
+- Camera position and shake offset round to the screen pixel grid
+  (`snap_to_screen_pixels`). Smoothing runs on an unsnapped `_smooth_position`;
+  code that sets `global_position` directly is adopted as the new origin.
+- The HUD's non-uniform web scale (`hud.gd` `_sync_canvas_layer_scale`) is
+  unchanged; it moves to the HUD bars step of the visuals plan.
+- `test_pixel_perfect_camera.gd`.
+
 ## 2026-10-05 (safety-fixes)
 
 - Tags: ci, tests, save-load, multiplayer, bosses, rings
