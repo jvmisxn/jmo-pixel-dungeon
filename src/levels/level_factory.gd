@@ -5,6 +5,21 @@ extends RefCounted
 
 const MAX_GENERATION_ATTEMPTS: int = 6
 
+## Seed for one floor's generation pass, derived from the run seed
+## (upstream Dungeon.seedForDepth). Stable across sessions, so a floor that is
+## first generated after a save and load still matches the original run.
+static func seed_for_depth(run_seed: int, p_depth: int) -> int:
+	return hash([run_seed, p_depth])
+
+## Generate a fresh floor for a seeded run. Every global randi()/randf() call
+## made while the floor is built draws from the per-depth seed, then the
+## global RNG is re-randomized so combat and other play rolls stay random.
+static func create_for_run(p_depth: int, run_seed: int) -> Level:
+	seed(seed_for_depth(run_seed, p_depth))
+	var level: Level = create_for_depth(p_depth)
+	randomize()
+	return level
+
 static func create_for_depth(p_depth: int) -> Level:
 	var level: Level = null
 	var success: bool = false

@@ -1,5 +1,20 @@
 # Change Log
 
+## 2026-10-14 (seeded-generation)
+
+- Tags: seeds, level-generation, tests
+- `run_seed` now drives dungeon generation. `LevelFactory.create_for_run(depth,
+  run_seed)` seeds Godot's global RNG with `seed_for_depth(run_seed, depth)`
+  for the whole generation pass, then calls `randomize()` so play rolls stay
+  random (upstream Shattered semantics: the seed fixes the dungeon, not
+  combat). `loading_scene.gd` uses it for fresh floors; plain
+  `create_for_depth` stays unseeded for tests that sample many layouts.
+- `new_game` picks the seed before resetting the item decks, and
+  `GameManager.reset_generator_for_run()` seeds `Generator.full_reset()`.
+- Known gap: mob drops and other mid-play draws advance the shared decks, so
+  floor loot on later floors can drift between two plays of one seed.
+- `test_seeded_generation.gd` generates depths 1-26 twice per seed.
+
 ## 2026-10-05 (safety-fixes)
 
 - Tags: ci, tests, save-load, multiplayer, bosses, rings
