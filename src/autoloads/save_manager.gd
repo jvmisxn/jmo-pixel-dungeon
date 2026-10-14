@@ -693,10 +693,8 @@ func load_settings() -> Dictionary:
 
 ## Convenience: apply loaded settings to AudioManager.
 func apply_settings_to_audio() -> void:
-	var settings: Dictionary = load_settings()
 	if AudioManager:
-		AudioManager.set_sfx_volume(settings.get("sfx_volume", 0.8))
-		AudioManager.set_music_volume(settings.get("music_volume", 1.0))
+		AudioManager.apply_saved_settings(load_settings())
 
 ## Save audio settings to disk (called from settings window).
 func save_audio_settings() -> void:

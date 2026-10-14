@@ -1478,7 +1478,8 @@ func _on_settings_zoom_changed(index: int) -> void:
 	if index >= 0 and index < zoom_values.size():
 		var zoom_value: float = zoom_values[index]
 		if GameManager:
-			GameManager.set("zoom_level", zoom_value)
+			GameManager.zoom_level = zoom_value
+			GameManager.save_display_settings()
 
 
 func _on_settings_brightness_changed(value: float) -> void:
@@ -1489,27 +1490,13 @@ func _on_settings_brightness_changed(value: float) -> void:
 
 
 func _on_save_settings_pressed() -> void:
+	# Volume and mute are already live on AudioManager from the slider and
+	# toggle callbacks; save_audio_settings() persists them from there.
 	if GameManager:
-		var music_volume: float = 0.5
-		var sfx_volume: float = 0.8
-		var brightness_value: float = 0.5
-		var music_muted: bool = false
-		var sfx_muted: bool = false
-		if _settings_music_slider:
-			music_volume = _settings_music_slider.value / 100.0
-		if _settings_sfx_slider:
-			sfx_volume = _settings_sfx_slider.value / 100.0
 		if _settings_brightness_slider:
-			brightness_value = _settings_brightness_slider.value / 100.0
-		if _settings_music_mute_btn:
-			music_muted = _settings_music_mute_btn.button_pressed
-		if _settings_sfx_mute_btn:
-			sfx_muted = _settings_sfx_mute_btn.button_pressed
-		GameManager.set("setting_music_volume", music_volume)
-		GameManager.set("setting_sfx_volume", sfx_volume)
-		GameManager.set("setting_brightness", brightness_value)
-		GameManager.set("setting_music_muted", music_muted)
-		GameManager.set("setting_sfx_muted", sfx_muted)
+			# set() rather than a typed write: setting_brightness is declared by
+			# the look-and-feel change, and set() is a no-op until it lands.
+			GameManager.set("setting_brightness", _settings_brightness_slider.value / 100.0)
 		if GameManager.has_method("save_display_settings"):
 			GameManager.save_display_settings()
 	if SaveManager and SaveManager.has_method("save_audio_settings"):
