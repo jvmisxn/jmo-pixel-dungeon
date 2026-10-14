@@ -152,8 +152,8 @@ func _check_recipe() -> void:
 	# Try to find a matching recipe via Recipe.find_recipe()
 	var recipe: Recipe = _find_recipe_static(active_ingredients)
 	if recipe != null:
-		var result: Item = Generator.create_item(recipe.result_id)
-		_result_label.text = recipe.get_output_name()
+		var result: Item = recipe.preview_item(active_ingredients)
+		_result_label.text = recipe.preview_name(active_ingredients)
 		_result_label.add_theme_color_override("font_color", Color(0.3, 1.0, 0.5))
 		_result_preview.item = result
 		_brew_button.disabled = false
@@ -273,14 +273,16 @@ class IngredientPicker:
 		scroll.add_child(list)
 
 		for item: Variant in _hero_ref.belongings.backpack:
-			# Skip items already used as ingredients
-			if item in _excluded:
+			# Each slot takes one unit, so a stack stays selectable until
+			# every unit already fills a slot
+			if _excluded.count(item) >= maxi(1, int(ConstantsData.get_prop(item, "quantity", 1))):
 				continue
-			# Only show seeds, potions, stones, and misc as alchemy inputs
+			# Only show seeds, potions, scrolls, stones, and misc as alchemy inputs
 			var cat: int = ConstantsData.get_prop(item, "category", -1)
 			if cat not in [
 				ConstantsData.ItemCategory.SEED,
 				ConstantsData.ItemCategory.POTION,
+				ConstantsData.ItemCategory.SCROLL,
 				ConstantsData.ItemCategory.STONE,
 				ConstantsData.ItemCategory.MISC,
 			]:

@@ -703,6 +703,12 @@ static func random_armor(depth: int) -> Item:
 static func random_potion() -> Item:
 	return create_item(_deck_draw("potion"))
 
+## Random potion from the static default weights without touching the deck
+## (upstream Generator.randomUsingDefaults(Category.POTION)).
+static func random_potion_using_defaults() -> Item:
+	var index: int = _chances(POTION_DECK_1)
+	return create_item(POTIONS[maxi(index, 0)])
+
 ## Generate a random scroll from the alternating scroll decks.
 static func random_scroll() -> Item:
 	return create_item(_deck_draw("scroll"))

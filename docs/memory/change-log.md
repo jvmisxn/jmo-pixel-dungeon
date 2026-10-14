@@ -1,5 +1,22 @@
 # Change Log
 
+## 2026-10-14 (alchemy-basic-recipes)
+
+- Tags: alchemy, items, source-fidelity
+- `Recipe` is now rule-based: subclasses override `can_craft`/`_brew`/
+  `preview_*`/`describe_rows`; each ingredient slot is one unit and a stack
+  may fill several slots while it has quantity (`Recipe._slots_have_stock`).
+- Replaced the inverted stone -> scroll list (2 augmentation -> Upgrade was
+  an exploit) with upstream `Scroll.ScrollToStone` (1 scroll -> 2 stones,
+  identifies the scroll; Remove Curse -> Disarming stand-in, Rage skipped)
+  and the 11 same-seed recipes with upstream `Potion.SeedToPotion` (any 3
+  seeds, mixed-type random rolls, `cooking_hp` limited-drop reroll).
+- Stones of Enchantment must be built with `Stone.create` (or
+  `Recipe.ScrollToStone.make_stone`): `Generator.create_item("enchantment")`
+  returns the exotic scroll because scroll ids dispatch first.
+- Alchemy picker now lists scrolls. `test_alchemy_basic_recipes.gd`.
+- Next steps live in the project's alchemy-loot analysis (energy is step 2).
+
 ## 2026-10-05 (safety-fixes)
 
 - Tags: ci, tests, save-load, multiplayer, bosses, rings
